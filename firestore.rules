@@ -1,0 +1,253 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isVerifiedOwner(uid) {
+      return isVerified() && request.auth.uid == uid;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUserProfile(data, uid) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'cloudSyncEnabled', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'cloudSyncEnabled', 'createdAt', 'updatedAt'])
+        && data.uid is string
+        && isValidId(data.uid)
+        && data.uid == uid
+        && data.uid == request.auth.uid
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 120
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 254
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 1000))
+        && data.cloudSyncEnabled is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidModel(model) {
+      return model is string
+        && model.size() <= 64
+        && (model == 'gemini-helium' || model == 'gemini-3.5-flash-lite');
+    }
+
+    function isValidThinkingLevel(level) {
+      return level is string
+        && level.size() <= 24
+        && (level == 'minimal' || level == 'low' || level == 'medium' || level == 'high');
+    }
+
+    function isValidConversation(data, uid, conversationId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'title',
+          'pinned',
+          'model',
+          'thinkingLevel',
+          'systemInstruction',
+          'messageCount',
+          'preview',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'title',
+          'pinned',
+          'model',
+          'thinkingLevel',
+          'systemInstruction',
+          'messageCount',
+          'preview',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.id is string
+        && isValidId(data.id)
+        && data.id == conversationId
+        && data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == uid
+        && data.ownerId == request.auth.uid
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 160
+        && data.pinned is bool
+        && isValidModel(data.model)
+        && isValidThinkingLevel(data.thinkingLevel)
+        && data.systemInstruction is string
+        && data.systemInstruction.size() <= 4000
+        && data.messageCount is int
+        && data.messageCount >= 0
+        && data.messageCount <= 5000
+        && data.preview is string
+        && data.preview.size() <= 240
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAttachmentNames(names) {
+      return names is list
+        && names.size() <= 10
+        && (names.size() == 0 || (names[0] is string && names[0].size() <= 180));
+    }
+
+    function isValidMessage(data, uid, conversationId, messageId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'conversationId',
+          'role',
+          'content',
+          'attachmentNames',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'conversationId',
+          'role',
+          'content',
+          'attachmentNames',
+          'createdAt'
+        ])
+        && data.id is string
+        && isValidId(data.id)
+        && data.id == messageId
+        && data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == uid
+        && data.ownerId == request.auth.uid
+        && data.conversationId is string
+        && isValidId(data.conversationId)
+        && data.conversationId == conversationId
+        && data.role is string
+        && data.role.size() <= 20
+        && (data.role == 'user' || data.role == 'assistant')
+        && data.content is string
+        && data.content.size() <= 120000
+        && isValidAttachmentNames(data.attachmentNames)
+        && data.createdAt is timestamp;
+    }
+
+    function isParentConversationOwner(uid, conversationId) {
+      return exists(/databases/$(database)/documents/users/$(uid)/conversations/$(conversationId))
+        && get(/databases/$(database)/documents/users/$(uid)/conversations/$(conversationId)).data.ownerId == request.auth.uid;
+    }
+
+    // --- Private User Profile (PII Isolation) ---
+    match /users/{uid}/private/profile {
+      allow get: if isOwner(uid) && isValidId(uid);
+      allow list: if false;
+      allow create: if isVerifiedOwner(uid)
+        && isValidId(uid)
+        && isValidUserProfile(incoming(), uid)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(uid)
+        && isValidId(uid)
+        && isValidUserProfile(incoming(), uid)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'cloudSyncEnabled', 'updatedAt']);
+      allow delete: if isVerifiedOwner(uid) && isValidId(uid);
+    }
+
+    // --- Synced Conversations ---
+    match /users/{uid}/conversations/{conversationId} {
+      allow get: if isOwner(uid) && isValidId(uid) && isValidId(conversationId);
+      allow list: if isOwner(uid) && isValidId(uid) && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedOwner(uid)
+        && isValidId(uid)
+        && isValidId(conversationId)
+        && isValidConversation(incoming(), uid, conversationId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(uid)
+        && isValidId(uid)
+        && isValidId(conversationId)
+        && isValidConversation(incoming(), uid, conversationId)
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'pinned', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['model', 'thinkingLevel', 'systemInstruction', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['messageCount', 'preview', 'title', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['title', 'pinned', 'model', 'thinkingLevel', 'systemInstruction', 'messageCount', 'preview', 'updatedAt'])
+        );
+      allow delete: if isVerifiedOwner(uid) && isValidId(uid) && isValidId(conversationId);
+
+      // --- Messages Subcollection (Master Gate) ---
+      match /messages/{messageId} {
+        allow get: if isOwner(uid)
+          && isValidId(uid)
+          && isValidId(conversationId)
+          && isValidId(messageId)
+          && isParentConversationOwner(uid, conversationId);
+        allow list: if isOwner(uid)
+          && isValidId(uid)
+          && resource.data.ownerId == request.auth.uid
+          && isParentConversationOwner(uid, conversationId);
+        allow create: if isVerifiedOwner(uid)
+          && isValidId(uid)
+          && isValidId(conversationId)
+          && isValidId(messageId)
+          && isValidMessage(incoming(), uid, conversationId, messageId)
+          && incoming().createdAt == request.time
+          && isParentConversationOwner(uid, conversationId);
+        allow update: if isVerifiedOwner(uid)
+          && isValidId(uid)
+          && isValidId(conversationId)
+          && isValidId(messageId)
+          && isValidMessage(incoming(), uid, conversationId, messageId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().conversationId == existing().conversationId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['content', 'attachmentNames'])
+          && isParentConversationOwner(uid, conversationId);
+        allow delete: if isVerifiedOwner(uid)
+          && isValidId(uid)
+          && isValidId(conversationId)
+          && isValidId(messageId)
+          && isParentConversationOwner(uid, conversationId);
+      }
+    }
+  }
+}

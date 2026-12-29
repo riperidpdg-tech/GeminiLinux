@@ -1,0 +1,204 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-adwaita-canvas: #fafafa;
+  --color-adwaita-sidebar: #f2f2f4;
+  --color-adwaita-surface: #ffffff;
+  --color-adwaita-border: rgba(0, 0, 0, 0.08);
+  --color-adwaita-text: #1f2024;
+  --color-adwaita-muted: #5e6068;
+  --color-adwaita-accent: #3584e4;
+  --color-adwaita-accent-hover: #1c71d8;
+
+  --color-adwaita-dark-canvas: #1e1e1e;
+  --color-adwaita-dark-sidebar: #242424;
+  --color-adwaita-dark-surface: #2e2e2e;
+  --color-adwaita-dark-border: rgba(255, 255, 255, 0.09);
+  --color-adwaita-dark-text: #f2f2f4;
+  --color-adwaita-dark-muted: #a8abb2;
+  --color-adwaita-dark-accent: #62a0ea;
+  --color-adwaita-dark-accent-hover: #78b0f0;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: #fafafa;
+    color: #1f2024;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  .dark body {
+    background-color: #1e1e1e;
+    color: #f2f2f4;
+    letter-spacing: 0.005em;
+  }
+
+  button,
+  a,
+  [role="button"] {
+    cursor: pointer;
+  }
+}
+
+/* Subtle Adwaita-inspired scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(120, 124, 134, 0.35) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: rgba(120, 124, 134, 0.35);
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(120, 124, 134, 0.55);
+}
+
+/* Syntax highlighting tuned for light & dark Adwaita code surfaces */
+.hljs {
+  color: #24292f;
+  background: transparent;
+}
+.hljs-comment,
+.hljs-quote {
+  color: #6a737d;
+  font-style: italic;
+}
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-subst {
+  color: #c01c28;
+  font-weight: 500;
+}
+.hljs-string,
+.hljs-doctag,
+.hljs-regexp,
+.hljs-template-tag,
+.hljs-template-variable {
+  color: #1c6b48;
+}
+.hljs-number,
+.hljs-literal,
+.hljs-variable,
+.hljs-attr {
+  color: #1a5fb4;
+}
+.hljs-title,
+.hljs-section,
+.hljs-selector-id,
+.hljs-built_in {
+  color: #613583;
+  font-weight: 500;
+}
+.hljs-type,
+.hljs-class .hljs-title {
+  color: #9c4a00;
+}
+.hljs-symbol,
+.hljs-bullet,
+.hljs-link,
+.hljs-meta {
+  color: #3584e4;
+}
+.hljs-addition {
+  color: #1c6b48;
+  background-color: rgba(46, 194, 126, 0.14);
+}
+.hljs-deletion {
+  color: #c01c28;
+  background-color: rgba(224, 27, 36, 0.12);
+}
+
+.dark .hljs {
+  color: #e6edf3;
+}
+.dark .hljs-comment,
+.dark .hljs-quote {
+  color: #8b949e;
+}
+.dark .hljs-keyword,
+.dark .hljs-selector-tag,
+.dark .hljs-subst {
+  color: #ff7b72;
+}
+.dark .hljs-string,
+.dark .hljs-doctag,
+.dark .hljs-regexp,
+.dark .hljs-template-tag,
+.dark .hljs-template-variable {
+  color: #8ff0a4;
+}
+.dark .hljs-number,
+.dark .hljs-literal,
+.dark .hljs-variable,
+.dark .hljs-attr {
+  color: #79c0ff;
+}
+.dark .hljs-title,
+.dark .hljs-section,
+.dark .hljs-selector-id,
+.dark .hljs-built_in {
+  color: #d2a8ff;
+}
+.dark .hljs-type,
+.dark .hljs-class .hljs-title {
+  color: #ffa657;
+}
+.dark .hljs-symbol,
+.dark .hljs-bullet,
+.dark .hljs-link,
+.dark .hljs-meta {
+  color: #62a0ea;
+}
+.dark .hljs-addition {
+  color: #8ff0a4;
+  background-color: rgba(46, 194, 126, 0.16);
+}
+.dark .hljs-deletion {
+  color: #ff7b72;
+  background-color: rgba(248, 81, 73, 0.16);
+}
+
+/* Smooth reduced-motion compliance */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.text-balance {
+  text-wrap: balance;
+}

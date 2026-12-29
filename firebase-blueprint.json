@@ -1,0 +1,193 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private Google account profile and cloud sync preference for Gemini Desk.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the path owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name from Google Sign-In.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "description": "User email address (PII, isolated under private path).",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Optional avatar URL from Google account.",
+          "maxLength": 1000
+        },
+        "cloudSyncEnabled": {
+          "type": "boolean",
+          "description": "Whether optional Firestore cloud sync is enabled."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile record was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile record was last updated."
+        }
+      },
+      "required": ["uid", "displayName", "email", "cloudSyncEnabled", "createdAt", "updatedAt"]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "Synced chat session metadata without large binary payloads.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Conversation ID matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Conversation title shown in the sidebar.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "pinned": {
+          "type": "boolean",
+          "description": "Whether the conversation is pinned to the top of the sidebar."
+        },
+        "model": {
+          "type": "string",
+          "description": "Gemini model identifier used in this conversation.",
+          "enum": ["gemini-helium", "gemini-3.5-flash-lite"],
+          "maxLength": 64
+        },
+        "thinkingLevel": {
+          "type": "string",
+          "description": "Reasoning depth setting for Gemini responses.",
+          "enum": ["minimal", "low", "medium", "high"],
+          "maxLength": 24
+        },
+        "systemInstruction": {
+          "type": "string",
+          "description": "Optional system instruction for this conversation.",
+          "maxLength": 4000
+        },
+        "messageCount": {
+          "type": "number",
+          "description": "Count of messages in the conversation."
+        },
+        "preview": {
+          "type": "string",
+          "description": "Short text preview of the latest message.",
+          "maxLength": 240
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when conversation was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when conversation was last modified."
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "title",
+        "pinned",
+        "model",
+        "thinkingLevel",
+        "systemInstruction",
+        "messageCount",
+        "preview",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "Individual chat message synced inside a conversation subcollection.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Message ID matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "conversationId": {
+          "type": "string",
+          "description": "Parent conversation ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "description": "Author role for the message.",
+          "enum": ["user", "assistant"],
+          "maxLength": 20
+        },
+        "content": {
+          "type": "string",
+          "description": "Markdown text content of the message.",
+          "maxLength": 120000
+        },
+        "attachmentNames": {
+          "type": "array",
+          "description": "Bounded list of attachment descriptors (filenames/sizes only, no base64 blobs)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when message was stored."
+        }
+      },
+      "required": ["id", "ownerId", "conversationId", "role", "content", "attachmentNames", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}/private/profile": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private authenticated user profile storing email and optional cloud sync preference."
+    },
+    "/users/{uid}/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "User-scoped conversation metadata documents for optional cloud sync."
+    },
+    "/users/{uid}/conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/Message" },
+      "description": "Subcollection of chat messages belonging to a parent synced conversation."
+    }
+  }
+}

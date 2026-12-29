@@ -1,0 +1,6 @@
+{
+  "name": "Gemini Desk",
+  "description": "Aplikasi Gemini AI desktop Linux bergaya GNOME/Libadwaita dengan riwayat chat lokal, sinkronisasi Google opsional, rendering Markdown lengkap, streaming real-time, lampiran multimodal, shortcut keyboard, ekspor Markdown, dan panduan instalasi Electron (.AppImage/.deb).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
